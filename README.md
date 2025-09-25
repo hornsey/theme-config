@@ -13,7 +13,6 @@
 ```
 ./
 ├─ theme-selector.html      # 主应用（样式、模板、逻辑与测试工具）
-├─ THEME_ISOLATION_FIX.md   # 主题隔离修复原理与说明
 └─ README.md                # 使用说明（本文件）
 ```
 
