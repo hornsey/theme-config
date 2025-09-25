@@ -1022,6 +1022,8 @@
             max-width: 500px;
             width: 90%;
             display: none;
+            /* 固定深色文字，避免深色主题时出现浅色文字与浅色背景的对比问题 */
+            color: #333;
         }
 
         .export-modal.show {
@@ -1044,6 +1046,8 @@
             max-height: 300px;
             overflow-y: auto;
             margin-bottom: 20px;
+            /* 固定深色文字，保证在浅背景上有良好可读性 */
+            color: #333;
         }
 
         .modal-actions {
@@ -2076,11 +2080,22 @@
             }
 
             exportTheme() {
+                // 优先导出当前页面生效的 CSS 变量，确保内置主题（如深色专业）正确导出
+                const vars = this.getCSSVariables();
+                const colors = {
+                    primary: vars['--primary-color'] || this.customColors.primary,
+                    secondary: vars['--secondary-color'] || this.customColors.secondary,
+                    backgroundGradient: vars['--background-gradient'] || `linear-gradient(135deg, ${this.customColors.background} 0%, ${this.customColors.secondary} 100%)`,
+                    text: vars['--text-color'] || this.customColors.text,
+                    border: vars['--border-color'] || this.customColors.border
+                };
+
                 const themeData = {
-                    name: '自定义主题',
-                    description: '用户自定义的主题配置',
-                    colors: this.customColors,
-                    css: this.generateThemeCSS(),
+                    name: this.themes[this.currentTheme]?.name || '自定义主题',
+                    key: this.currentTheme,
+                    description: '当前页面生效的主题配置（导出自 CSS 变量）',
+                    colors: colors,
+                    css: this.generateThemeCSS(vars),
                     timestamp: new Date().toISOString()
                 };
 
@@ -2090,14 +2105,16 @@
                 document.getElementById('overlay').classList.add('show');
             }
 
-            generateThemeCSS() {
-                return `:root {
-    --primary-color: ${this.customColors.primary};
-    --secondary-color: ${this.customColors.secondary};
-    --background-gradient: linear-gradient(135deg, ${this.customColors.background} 0%, ${this.customColors.secondary} 100%);
-    --text-color: ${this.customColors.text};
-    --border-color: ${this.customColors.border};
-}`;
+            generateThemeCSS(fromVars) {
+                if (fromVars) {
+                    const primary = fromVars['--primary-color'] || this.customColors.primary;
+                    const secondary = fromVars['--secondary-color'] || this.customColors.secondary;
+                    const bgGradient = fromVars['--background-gradient'] || `linear-gradient(135deg, ${this.customColors.background} 0%, ${this.customColors.secondary} 100%)`;
+                    const text = fromVars['--text-color'] || this.customColors.text;
+                    const border = fromVars['--border-color'] || this.customColors.border;
+                    return `:root {\n    --primary-color: ${primary};\n    --secondary-color: ${secondary};\n    --background-gradient: ${bgGradient};\n    --text-color: ${text};\n    --border-color: ${border};\n}`;
+                }
+                return `:root {\n    --primary-color: ${this.customColors.primary};\n    --secondary-color: ${this.customColors.secondary};\n    --background-gradient: linear-gradient(135deg, ${this.customColors.background} 0%, ${this.customColors.secondary} 100%);\n    --text-color: ${this.customColors.text};\n    --border-color: ${this.customColors.border};\n}`;
             }
 
             randomTheme() {
@@ -2178,17 +2195,17 @@
 
                 const removeNotification = () => {
                     if (notification.parentNode) {
-                        notification.style.transform = 'translateX(100%)';
-                        setTimeout(() => {
-                            if (notification.parentNode) {
-                                notification.parentNode.removeChild(notification);
+                    notification.style.transform = 'translateX(100%)';
+                    setTimeout(() => {
+                        if (notification.parentNode) {
+                            notification.parentNode.removeChild(notification);
                                 // Remove from tracking array
                                 const index = this.notifications.indexOf(notification);
                                 if (index > -1) {
                                     this.notifications.splice(index, 1);
                                 }
-                            }
-                        }, 300);
+                        }
+                    }, 300);
                     }
                 };
 
@@ -2294,12 +2311,23 @@
 
             getCSSVariables() {
                 const root = document.documentElement;
+                const body = document.body;
+
+                const getVar = (name) => {
+                    // 优先读取 body（页面主题类 page-theme-* 定义在 body 上）
+                    const bodyVal = getComputedStyle(body).getPropertyValue(name).trim();
+                    if (bodyVal) return bodyVal;
+                    // 回退到 :root（自定义主题时通过 <style> 写入到 :root）
+                    return getComputedStyle(root).getPropertyValue(name).trim();
+                };
+
                 return {
-                    '--primary-color': getComputedStyle(root).getPropertyValue('--primary-color').trim(),
-                    '--secondary-color': getComputedStyle(root).getPropertyValue('--secondary-color').trim(),
-                    '--card-background': getComputedStyle(root).getPropertyValue('--card-background').trim(),
-                    '--text-color': getComputedStyle(root).getPropertyValue('--text-color').trim(),
-                    '--border-color': getComputedStyle(root).getPropertyValue('--border-color').trim()
+                    '--primary-color': getVar('--primary-color'),
+                    '--secondary-color': getVar('--secondary-color'),
+                    '--background-gradient': getVar('--background-gradient'),
+                    '--card-background': getVar('--card-background'),
+                    '--text-color': getVar('--text-color'),
+                    '--border-color': getVar('--border-color')
                 };
             }
 
