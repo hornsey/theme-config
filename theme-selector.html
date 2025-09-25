@@ -813,7 +813,7 @@
         }
 
         /* 完整页面主题样式 */
-        body.theme-modern {
+        body.page-theme-modern {
             --primary-color: #2196F3;
             --secondary-color: #21CBF3;
             --background-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -823,7 +823,7 @@
             --shadow-color: rgba(0, 0, 0, 0.1);
         }
 
-        body.theme-elegant {
+        body.page-theme-elegant {
             --primary-color: #8B4513;
             --secondary-color: #D2691E;
             --background-gradient: linear-gradient(135deg, #8B4513 0%, #D2691E 100%);
@@ -833,7 +833,7 @@
             --shadow-color: rgba(139, 69, 19, 0.2);
         }
 
-        body.theme-dark {
+        body.page-theme-dark {
             --primary-color: #3498DB;
             --secondary-color: #E74C3C;
             --background-gradient: linear-gradient(135deg, #2C3E50 0%, #34495E 100%);
@@ -843,7 +843,7 @@
             --shadow-color: rgba(0, 0, 0, 0.3);
         }
 
-        body.theme-nature {
+        body.page-theme-nature {
             --primary-color: #27AE60;
             --secondary-color: #2ECC71;
             --background-gradient: linear-gradient(135deg, #27AE60 0%, #2ECC71 100%);
@@ -853,7 +853,7 @@
             --shadow-color: rgba(39, 174, 96, 0.2);
         }
 
-        body.theme-sunset {
+        body.page-theme-sunset {
             --primary-color: #FF6B6B;
             --secondary-color: #FFE66D;
             --background-gradient: linear-gradient(135deg, #FF6B6B 0%, #FFE66D 100%);
@@ -863,7 +863,7 @@
             --shadow-color: rgba(255, 107, 107, 0.2);
         }
 
-        body.theme-ocean {
+        body.page-theme-ocean {
             --primary-color: #667eea;
             --secondary-color: #764ba2;
             --background-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
@@ -873,7 +873,7 @@
             --shadow-color: rgba(0, 0, 0, 0.1);
         }
 
-        body.theme-royal {
+        body.page-theme-royal {
             --primary-color: #FFD700;
             --secondary-color: #FFA500;
             --background-gradient: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
@@ -883,7 +883,7 @@
             --shadow-color: rgba(255, 215, 0, 0.2);
         }
 
-        body.theme-neon {
+        body.page-theme-neon {
             --primary-color: #FF0080;
             --secondary-color: #0080FF;
             --background-gradient: linear-gradient(135deg, #FF0080 0%, #0080FF 100%);
@@ -893,7 +893,7 @@
             --shadow-color: rgba(255, 0, 128, 0.3);
         }
 
-        body.theme-minimal {
+        body.page-theme-minimal {
             --primary-color: #2C2C2C;
             --secondary-color: #4A4A4A;
             --background-gradient: linear-gradient(135deg, #2C2C2C 0%, #4A4A4A 100%);
@@ -903,7 +903,7 @@
             --shadow-color: rgba(0, 0, 0, 0.05);
         }
 
-        body.theme-vintage {
+        body.page-theme-vintage {
             --primary-color: #8B4513;
             --secondary-color: #A0522D;
             --background-gradient: linear-gradient(135deg, #8B4513 0%, #A0522D 100%);
@@ -913,7 +913,7 @@
             --shadow-color: rgba(139, 69, 19, 0.2);
         }
 
-        body.theme-cyber {
+        body.page-theme-cyber {
             --primary-color: #00D4FF;
             --secondary-color: #FF0080;
             --background-gradient: linear-gradient(135deg, #00D4FF 0%, #FF0080 100%);
@@ -923,7 +923,7 @@
             --shadow-color: rgba(0, 212, 255, 0.3);
         }
 
-        body.theme-forest {
+        body.page-theme-forest {
             --primary-color: #228B22;
             --secondary-color: #32CD32;
             --background-gradient: linear-gradient(135deg, #228B22 0%, #32CD32 100%);
@@ -1906,8 +1906,8 @@
                     activeCard.appendChild(indicator);
                 }
 
-                // 更新页面主题
-                document.body.className = `theme-${theme}`;
+                // 更新页面主题，仅作用于页面级（避免与卡片类名冲突）
+                document.body.className = `page-theme-${theme}`;
 
                 // 更新演示区域
                 const demoArea = document.getElementById('demoArea');
@@ -1956,8 +1956,8 @@
                     }
                 `;
 
-                // Apply theme to body for main page styling
-                document.body.className = `theme-${theme}`;
+                // Apply theme to body for main page styling (scoped class)
+                document.body.className = `page-theme-${theme}`;
 
                 // Preserve theme card styles by not affecting them with global variables
                 this.preserveThemeCardStyles();
