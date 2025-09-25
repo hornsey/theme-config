@@ -1732,7 +1732,7 @@
     </div>
 
     <!-- 遮罩层 -->
-    <div class="overlay" id="overlay" onclick="closeCustomPanel()"></div>
+    <div class="overlay" id="overlay" onclick="overlayDismiss()"></div>
 
     <script>
         class ThemeSelector {
@@ -2593,6 +2593,25 @@
         function closeExportModal() {
             document.getElementById('exportModal').classList.remove('show');
             document.getElementById('overlay').classList.remove('show');
+        }
+
+        // 统一的遮罩层关闭逻辑：点击遮罩层时，关闭自定义面板与导出弹窗
+        function overlayDismiss() {
+            const customPanel = document.getElementById('customPanel');
+            const exportModal = document.getElementById('exportModal');
+            const overlay = document.getElementById('overlay');
+
+            if (customPanel && customPanel.classList.contains('open')) {
+                customPanel.classList.remove('open');
+            }
+
+            if (exportModal && exportModal.classList.contains('show')) {
+                exportModal.classList.remove('show');
+            }
+
+            if (overlay && overlay.classList.contains('show')) {
+                overlay.classList.remove('show');
+            }
         }
 
         function copyThemeCode() {
