@@ -1742,12 +1742,16 @@
                     text: '#333333',
                     border: '#e0e0e0'
                 };
-                
+
                 // 测试功能相关属性
                 this.testResults = [];
                 this.testMode = false;
                 this.originalColors = {};
                 this.originalVariables = {};
+
+                // Event listener cleanup
+                this.eventListeners = [];
+                this.notifications = [];
 
                 this.themes = {
                     modern: {
@@ -1964,27 +1968,10 @@
             }
 
             preserveThemeCardStyles() {
-                // Ensure theme cards maintain their original styling
-                const themeCards = document.querySelectorAll('.theme-card');
-
-                themeCards.forEach(card => {
-                    const themeName = card.dataset.theme;
-                    if (!themeName) return;
-
-                    // Apply isolated styles to theme cards
-                    card.style.setProperty('--card-background', 'rgba(255, 255, 255, 0.95)');
-                    card.style.setProperty('--text-color', '#333');
-                    card.style.setProperty('--border-color', '#e0e0e0');
-                    card.style.setProperty('--shadow-color', 'rgba(0, 0, 0, 0.1)');
-
-                    // Force theme cards to use their specific theme colors
-                    const preview = card.querySelector('.theme-preview');
-                    if (preview) {
-                        // Each theme card should maintain its own preview colors
-                        // These are already defined in the CSS classes (.theme-modern .preview-header, etc.)
-                        // and should not be affected by global CSS variable changes
-                    }
-                });
+                // Theme cards are isolated through CSS classes and don't need runtime style manipulation
+                // The isolation is handled by the CSS cascade and specificity rules
+                // This method is kept for compatibility but no longer performs unnecessary DOM manipulation
+                return;
             }
 
             toggleView() {
@@ -2175,23 +2162,63 @@
                     font-size: 14px;
                     transform: translateX(100%);
                     transition: all 0.3s ease;
+                    cursor: pointer;
                 `;
                 notification.innerHTML = message;
 
                 document.body.appendChild(notification);
+                this.notifications.push(notification);
+
+                // Force reflow to ensure transition works
+                notification.offsetHeight;
 
                 setTimeout(() => {
                     notification.style.transform = 'translateX(0)';
                 }, 10);
 
-                setTimeout(() => {
-                    notification.style.transform = 'translateX(100%)';
-                    setTimeout(() => {
-                        if (notification.parentNode) {
-                            notification.parentNode.removeChild(notification);
-                        }
-                    }, 300);
-                }, 3000);
+                const removeNotification = () => {
+                    if (notification.parentNode) {
+                        notification.style.transform = 'translateX(100%)';
+                        setTimeout(() => {
+                            if (notification.parentNode) {
+                                notification.parentNode.removeChild(notification);
+                                // Remove from tracking array
+                                const index = this.notifications.indexOf(notification);
+                                if (index > -1) {
+                                    this.notifications.splice(index, 1);
+                                }
+                            }
+                        }, 300);
+                    }
+                };
+
+                setTimeout(removeNotification, 3000);
+
+                // Allow manual dismissal by clicking
+                notification.addEventListener('click', removeNotification);
+            }
+
+            // Clean up method to prevent memory leaks
+            cleanup() {
+                // Clear notifications
+                this.notifications.forEach(notification => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                });
+                this.notifications = [];
+
+                // Clear event listeners if needed
+                this.eventListeners.forEach(({ element, event, handler }) => {
+                    element.removeEventListener(event, handler);
+                });
+                this.eventListeners = [];
+            }
+
+            // Helper method to add tracked event listeners
+            addEventListenerTracked(element, event, handler) {
+                element.addEventListener(event, handler);
+                this.eventListeners.push({ element, event, handler });
             }
 
             // 测试模式切换
@@ -2285,183 +2312,216 @@
 
             // 主题卡片隔离测试
             async testThemeCardIsolation() {
-                this.logTest('=== 测试主题卡片隔离 ===');
+                try {
+                    this.logTest('=== 测试主题卡片隔离 ===');
 
-                // 获取原始颜色
-                const themeCards = document.querySelectorAll('.theme-card');
-                const originalColors = {};
+                    // 获取原始颜色
+                    const themeCards = document.querySelectorAll('.theme-card');
+                    const originalColors = {};
 
-                themeCards.forEach((card, index) => {
-                    const color = this.getCardColor(card);
-                    if (color) {
-                        originalColors[index] = color;
-                        this.logTest(`原始卡片 ${index + 1} 颜色: ${color}`);
-                    }
-                });
-
-                if (Object.keys(originalColors).length === 0) {
-                    return this.addTestResult('主题卡片隔离', false, '未找到主题卡片进行测试');
-                }
-
-                // 获取原始CSS变量
-                this.originalVariables = this.getCSSVariables();
-                this.logTest('原始CSS变量已保存');
-
-                // 模拟应用不同主题
-                const testThemeVariables = {
-                    '--primary-color': '#FF0000',
-                    '--secondary-color': '#00FF00',
-                    '--card-background': '#0000FF',
-                    '--text-color': '#FFFF00',
-                    '--border-color': '#FF00FF'
-                };
-
-                this.setCSSVariables(testThemeVariables);
-                this.logTest('应用测试主题变量 (红、绿、蓝、黄、洋红)', 'warning');
-
-                return new Promise((resolve) => {
-                    setTimeout(() => {
-                        let allTestsPassed = true;
-
-                        themeCards.forEach((card, index) => {
-                            const currentColor = this.getCardColor(card);
-                            if (currentColor) {
-                                this.logTest(`当前卡片 ${index + 1} 颜色: ${currentColor}`);
-
-                                if (currentColor !== originalColors[index]) {
-                                    allTestsPassed = false;
-                                    this.logTest(`❌ 卡片 ${index + 1} 颜色从 ${originalColors[index]} 变为 ${currentColor}`, 'error');
-                                } else {
-                                    this.logTest(`✅ 卡片 ${index + 1} 颜色保持: ${currentColor}`);
-                                }
-                            }
-                        });
-
-                        // 恢复原始变量
-                        this.setCSSVariables(this.originalVariables);
-                        this.logTest('恢复原始CSS变量');
-
-                        if (allTestsPassed) {
-                            resolve(this.addTestResult('主题卡片隔离', true, '所有主题卡片保持了原始颜色'));
-                        } else {
-                            resolve(this.addTestResult('主题卡片隔离', false, '部分主题卡片受到全局CSS变量变化的影响'));
+                    themeCards.forEach((card, index) => {
+                        const color = this.getCardColor(card);
+                        if (color) {
+                            originalColors[index] = color;
+                            this.logTest(`原始卡片 ${index + 1} 颜色: ${color}`);
                         }
-                    }, 100);
-                });
+                    });
+
+                    if (Object.keys(originalColors).length === 0) {
+                        return this.addTestResult('主题卡片隔离', false, '未找到主题卡片进行测试');
+                    }
+
+                    // 获取原始CSS变量
+                    this.originalVariables = this.getCSSVariables();
+                    this.logTest('原始CSS变量已保存');
+
+                    // 模拟应用不同主题
+                    const testThemeVariables = {
+                        '--primary-color': '#FF0000',
+                        '--secondary-color': '#00FF00',
+                        '--card-background': '#0000FF',
+                        '--text-color': '#FFFF00',
+                        '--border-color': '#FF00FF'
+                    };
+
+                    this.setCSSVariables(testThemeVariables);
+                    this.logTest('应用测试主题变量 (红、绿、蓝、黄、洋红)', 'warning');
+
+                    return new Promise((resolve) => {
+                        setTimeout(() => {
+                            try {
+                                let allTestsPassed = true;
+
+                                themeCards.forEach((card, index) => {
+                                    const currentColor = this.getCardColor(card);
+                                    if (currentColor) {
+                                        this.logTest(`当前卡片 ${index + 1} 颜色: ${currentColor}`);
+
+                                        if (currentColor !== originalColors[index]) {
+                                            allTestsPassed = false;
+                                            this.logTest(`❌ 卡片 ${index + 1} 颜色从 ${originalColors[index]} 变为 ${currentColor}`, 'error');
+                                        } else {
+                                            this.logTest(`✅ 卡片 ${index + 1} 颜色保持: ${currentColor}`);
+                                        }
+                                    }
+                                });
+
+                                // 恢复原始变量
+                                this.setCSSVariables(this.originalVariables);
+                                this.logTest('恢复原始CSS变量');
+
+                                if (allTestsPassed) {
+                                    resolve(this.addTestResult('主题卡片隔离', true, '所有主题卡片保持了原始颜色'));
+                                } else {
+                                    resolve(this.addTestResult('主题卡片隔离', false, '部分主题卡片受到全局CSS变量变化的影响'));
+                                }
+                            } catch (error) {
+                                this.logTest(`测试执行错误: ${error.message}`, 'error');
+                                resolve(this.addTestResult('主题卡片隔离', false, `测试执行失败: ${error.message}`));
+                            }
+                        }, 100);
+                    });
+                } catch (error) {
+                    this.logTest(`测试初始化错误: ${error.message}`, 'error');
+                    return this.addTestResult('主题卡片隔离', false, `测试初始化失败: ${error.message}`);
+                }
             }
 
             // CSS变量隔离测试
             async testCSSVariableIsolation() {
-                this.logTest('=== 测试CSS变量隔离 ===');
+                try {
+                    this.logTest('=== 测试CSS变量隔离 ===');
 
-                const root = document.documentElement;
-                const originalVariables = this.getCSSVariables();
+                    const root = document.documentElement;
+                    const originalVariables = this.getCSSVariables();
 
-                this.logTest('原始CSS变量:', 'info');
-                Object.entries(originalVariables).forEach(([varName, value]) => {
-                    this.logTest(`  ${varName}: ${value}`);
-                });
+                    this.logTest('原始CSS变量:', 'info');
+                    Object.entries(originalVariables).forEach(([varName, value]) => {
+                        this.logTest(`  ${varName}: ${value}`);
+                    });
 
-                // 测试CSS变量修改是否影响主题卡片
-                const testVariables = {
-                    '--primary-color': '#8B4513',
-                    '--secondary-color': '#D2691E',
-                    '--card-background': 'rgba(255, 248, 220, 0.95)',
-                    '--text-color': '#4A4A4A',
-                    '--border-color': '#DEB887'
-                };
+                    // 测试CSS变量修改是否影响主题卡片
+                    const testVariables = {
+                        '--primary-color': '#8B4513',
+                        '--secondary-color': '#D2691E',
+                        '--card-background': 'rgba(255, 248, 220, 0.95)',
+                        '--text-color': '#4A4A4A',
+                        '--border-color': '#DEB887'
+                    };
 
-                this.setCSSVariables(testVariables);
-                this.logTest('应用优雅主题变量', 'warning');
+                    this.setCSSVariables(testVariables);
+                    this.logTest('应用优雅主题变量', 'warning');
 
-                return new Promise((resolve) => {
-                    setTimeout(() => {
-                        const modifiedVariables = this.getCSSVariables();
+                    return new Promise((resolve) => {
+                        setTimeout(() => {
+                            try {
+                                const modifiedVariables = this.getCSSVariables();
 
-                        this.logTest('修改后的CSS变量:', 'info');
-                        Object.entries(modifiedVariables).forEach(([varName, value]) => {
-                            this.logTest(`  ${varName}: ${value}`);
-                        });
+                                this.logTest('修改后的CSS变量:', 'info');
+                                Object.entries(modifiedVariables).forEach(([varName, value]) => {
+                                    this.logTest(`  ${varName}: ${value}`);
+                                });
 
-                        // 检查主题卡片是否仍保持原始样式
-                        const themeCards = document.querySelectorAll('.theme-card');
-                        let cardsIsolated = true;
+                                // 检查主题卡片是否仍保持原始样式
+                                const themeCards = document.querySelectorAll('.theme-card');
+                                let cardsIsolated = true;
 
-                        themeCards.forEach((card, index) => {
-                            const computedStyle = window.getComputedStyle(card);
-                            const backgroundColor = computedStyle.backgroundColor;
+                                themeCards.forEach((card, index) => {
+                                    const computedStyle = window.getComputedStyle(card);
+                                    const backgroundColor = computedStyle.backgroundColor;
 
-                            this.logTest(`主题卡片 ${index + 1} 背景: ${backgroundColor}`);
+                                    this.logTest(`主题卡片 ${index + 1} 背景: ${backgroundColor}`);
 
-                            // 主题卡片应该有白色/浅色背景，不受全局变量影响
-                            if (!backgroundColor.includes('255') && !backgroundColor.includes('rgba(255, 255, 255')) {
-                                cardsIsolated = false;
-                                this.logTest(`❌ 主题卡片 ${index + 1} 背景受全局变量影响: ${backgroundColor}`, 'error');
-                            } else {
-                                this.logTest(`✅ 主题卡片 ${index + 1} 背景保持`);
+                                    // 主题卡片应该有白色/浅色背景，不受全局变量影响
+                                    if (!backgroundColor.includes('255') && !backgroundColor.includes('rgba(255, 255, 255')) {
+                                        cardsIsolated = false;
+                                        this.logTest(`❌ 主题卡片 ${index + 1} 背景受全局变量影响: ${backgroundColor}`, 'error');
+                                    } else {
+                                        this.logTest(`✅ 主题卡片 ${index + 1} 背景保持`);
+                                    }
+                                });
+
+                                // 恢复原始变量
+                                this.setCSSVariables(originalVariables);
+
+                                if (cardsIsolated) {
+                                    resolve(this.addTestResult('CSS变量隔离', true, '主题卡片与全局CSS变量正确隔离'));
+                                } else {
+                                    resolve(this.addTestResult('CSS变量隔离', false, '主题卡片仍受全局CSS变量影响'));
+                                }
+                            } catch (error) {
+                                this.logTest(`测试执行错误: ${error.message}`, 'error');
+                                resolve(this.addTestResult('CSS变量隔离', false, `测试执行失败: ${error.message}`));
                             }
-                        });
-
-                        // 恢复原始变量
-                        this.setCSSVariables(originalVariables);
-
-                        if (cardsIsolated) {
-                            resolve(this.addTestResult('CSS变量隔离', true, '主题卡片与全局CSS变量正确隔离'));
-                        } else {
-                            resolve(this.addTestResult('CSS变量隔离', false, '主题卡片仍受全局CSS变量影响'));
-                        }
-                    }, 100);
-                });
+                        }, 100);
+                    });
+                } catch (error) {
+                    this.logTest(`测试初始化错误: ${error.message}`, 'error');
+                    return this.addTestResult('CSS变量隔离', false, `测试初始化失败: ${error.message}`);
+                }
             }
 
             // 运行所有测试
             async runAllTests() {
-                this.logTest('🚀 开始综合主题隔离测试...');
-                this.testResults = [];
-                document.getElementById('testResults').innerHTML = '';
-                document.getElementById('testLog').innerHTML = '';
+                try {
+                    this.logTest('🚀 开始综合主题隔离测试...');
+                    this.testResults = [];
+                    document.getElementById('testResults').innerHTML = '';
+                    document.getElementById('testLog').innerHTML = '';
 
-                const tests = [
-                    () => this.testCSSVariableIsolation(),
-                    () => this.testThemeCardIsolation()
-                ];
+                    const tests = [
+                        () => this.testCSSVariableIsolation(),
+                        () => this.testThemeCardIsolation()
+                    ];
 
-                for (const test of tests) {
-                    try {
-                        await test();
-                        // 测试间添加延迟
-                        await new Promise(resolve => setTimeout(resolve, 500));
-                    } catch (error) {
-                        this.addTestResult('测试执行', false, `运行测试时出错: ${error.message}`);
+                    for (const test of tests) {
+                        try {
+                            await test();
+                            // 测试间添加延迟
+                            await new Promise(resolve => setTimeout(resolve, 500));
+                        } catch (error) {
+                            this.logTest(`测试执行错误: ${error.message}`, 'error');
+                            this.addTestResult('测试执行', false, `运行测试时出错: ${error.message}`);
+                        }
                     }
+
+                    // 最终总结
+                    const passedTests = this.testResults.filter(r => r.passed).length;
+                    const totalTests = this.testResults.length;
+
+                    this.logTest('📊 测试总结:', 'info');
+                    this.logTest(`  总测试数: ${totalTests}`);
+                    this.logTest(`  通过测试: ${passedTests}`);
+                    this.logTest(`  失败测试: ${totalTests - passedTests}`);
+                    if (totalTests > 0) {
+                        this.logTest(`  成功率: ${Math.round((passedTests / totalTests) * 100)}%`);
+                    }
+
+                    const finalResult = this.addTestResult(
+                        '整体主题隔离修复',
+                        passedTests === totalTests,
+                        `${passedTests}/${totalTests} 测试通过 - 主题隔离修复${passedTests === totalTests ? '正常工作' : '需要改进'}`
+                    );
+
+                    return {
+                        passed: passedTests === totalTests,
+                        results: this.testResults,
+                        summary: {
+                            total: totalTests,
+                            passed: passedTests,
+                            failed: totalTests - passedTests,
+                            successRate: totalTests > 0 ? Math.round((passedTests / totalTests) * 100) : 0
+                        }
+                    };
+                } catch (error) {
+                    this.logTest(`测试套件执行错误: ${error.message}`, 'error');
+                    this.addTestResult('测试套件', false, `测试套件执行失败: ${error.message}`);
+                    return {
+                        passed: false,
+                        error: error.message,
+                        results: this.testResults
+                    };
                 }
-
-                // 最终总结
-                const passedTests = this.testResults.filter(r => r.passed).length;
-                const totalTests = this.testResults.length;
-
-                this.logTest('📊 测试总结:', 'info');
-                this.logTest(`  总测试数: ${totalTests}`);
-                this.logTest(`  通过测试: ${passedTests}`);
-                this.logTest(`  失败测试: ${totalTests - passedTests}`);
-                this.logTest(`  成功率: ${Math.round((passedTests / totalTests) * 100)}%`);
-
-                const finalResult = this.addTestResult(
-                    '整体主题隔离修复',
-                    passedTests === totalTests,
-                    `${passedTests}/${totalTests} 测试通过 - 主题隔离修复${passedTests === totalTests ? '正常工作' : '需要改进'}`
-                );
-
-                return {
-                    passed: passedTests === totalTests,
-                    results: this.testResults,
-                    summary: {
-                        total: totalTests,
-                        passed: passedTests,
-                        failed: totalTests - passedTests,
-                        successRate: Math.round((passedTests / totalTests) * 100)
-                    }
-                };
             }
         }
 
